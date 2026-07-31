@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { VisualizationsPanel } from './components/VisualizationsPanel'
 import { ObjectPicker } from './components/ObjectPicker'
 import { StatusStrip } from './components/StatusStrip'
@@ -42,9 +42,19 @@ export default function App() {
     document.documentElement.classList.toggle('dark', darkMode)
   }, [darkMode])
 
+  // Debounce URL sync — history.replaceState is rate-limited to ~100 calls/10 s.
+  // Dragging a slider fires hundreds of state updates per second, so we wait
+  // 600 ms after the last change before writing to the URL.
+  const urlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
-    const params = configToParams(radiusKm, rps, thresholds)
-    window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
+    if (urlTimerRef.current) clearTimeout(urlTimerRef.current)
+    urlTimerRef.current = setTimeout(() => {
+      const params = configToParams(radiusKm, rps, thresholds)
+      window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
+    }, 600)
+    return () => {
+      if (urlTimerRef.current) clearTimeout(urlTimerRef.current)
+    }
   }, [radiusKm, rps, thresholds])
 
   // Clamp when density changes
