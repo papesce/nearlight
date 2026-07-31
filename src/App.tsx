@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import { ControlPanel } from './components/ControlPanel'
 import { VisualizationsPanel } from './components/VisualizationsPanel'
-import { computePhysics } from './physics/calculations'
+import { computePhysics, breakupRps, schwarzschildRadiusKm } from './physics/calculations'
 import { DEFAULT_THRESHOLDS } from './config/constants'
 import { configToParams, paramsToConfig } from './utils/format'
 
 const DEFAULT_RADIUS_KM = 6_371       // Earth
 const DEFAULT_RPS = 1 / 86_400        // Earth sidereal rotation
 const DEFAULT_DENSITY_KG_M3 = 5_514  // Earth mean density
+const ABSOLUTE_RADIUS_MIN = 1
+const ABSOLUTE_RADIUS_MAX = 1_000_000
 
 function loadInitialState() {
   const params = new URLSearchParams(window.location.search)
@@ -23,6 +25,17 @@ export default function App() {
   const [educationalMode, setEducationalMode] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
 
+  // Physical limits derived from density
+  const fBreakup = breakupRps(densityKgM3)
+  const rBH = schwarzschildRadiusKm(densityKgM3)
+
+  // Max valid radius: body must be larger than its Schwarzschild radius
+  // (cap at absolute chart max)
+  const maxRadiusKm = Math.min(ABSOLUTE_RADIUS_MAX, Math.max(ABSOLUTE_RADIUS_MIN, rBH))
+
+  // Max valid rps: body must not exceed gravitational breakup
+  const maxRps = fBreakup
+
   // Keep <html> class in sync for Tailwind dark mode
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode)
@@ -34,6 +47,12 @@ export default function App() {
     const newUrl = `${window.location.pathname}?${params.toString()}`
     window.history.replaceState(null, '', newUrl)
   }, [radiusKm, rps, thresholds])
+
+  // Clamp radius and rps whenever density changes
+  useEffect(() => {
+    if (radiusKm > maxRadiusKm) setRadiusKm(maxRadiusKm)
+    if (rps > maxRps) setRps(maxRps)
+  }, [densityKgM3]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleReset = useCallback(() => {
     setRadiusKm(DEFAULT_RADIUS_KM)
@@ -86,8 +105,10 @@ export default function App() {
             thresholds={thresholds}
             educationalMode={educationalMode}
             densityKgM3={densityKgM3}
-            onRadiusChange={setRadiusKm}
-            onRpsChange={setRps}
+            maxRadiusKm={maxRadiusKm}
+            maxRps={maxRps}
+            onRadiusChange={(r) => setRadiusKm(Math.min(r, maxRadiusKm))}
+            onRpsChange={(f) => setRps(Math.min(f, maxRps))}
             onThresholdsChange={setThresholds}
             onEducationalModeChange={setEducationalMode}
             onDensityChange={setDensityKgM3}

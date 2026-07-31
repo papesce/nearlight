@@ -28,7 +28,12 @@ const RADIUS_MIN = 1
 const RADIUS_MAX = 1_000_000
 const POINTS = 200
 
-function buildCurveData(thresholds: number[]) {
+/**
+ * Build curve data for the threshold lines.
+ * Points with r ≤ rBH (black hole region) are nulled out (left of BH line).
+ * Points where required rps > fBreakup (disintegration region) are nulled out (above breakup line).
+ */
+function buildCurveData(thresholds: number[], rBH: number | null, fBreakup: number | null) {
   const data: Record<string, number | null>[] = []
   for (let i = 0; i <= POINTS; i++) {
     const t = i / POINTS
@@ -36,8 +41,16 @@ function buildCurveData(thresholds: number[]) {
     const logMax = Math.log10(RADIUS_MAX)
     const r = Math.pow(10, logMin + t * (logMax - logMin))
     const row: Record<string, number | null> = { radius: r }
+    // Entire column is forbidden if inside BH radius
+    const insideBH = rBH != null && r <= rBH
     for (const frac of thresholds) {
-      row[`t_${frac}`] = rpsForFraction(r, frac)
+      if (insideBH) {
+        row[`t_${frac}`] = null
+      } else {
+        const f = rpsForFraction(r, frac)
+        // Null out points above the breakup limit
+        row[`t_${frac}`] = fBreakup != null && f > fBreakup ? null : f
+      }
     }
     data.push(row)
   }
@@ -88,8 +101,6 @@ const BREAKUP_COLOR = '#f97316'
 const BH_COLOR = '#a855f7'
 
 export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartProps) {
-  const data = buildCurveData(thresholds)
-
   const currentBeta = fractionOfC(radiusKm, rps)
   const statusColor =
     currentBeta < 0.5 ? '#22c55e' : currentBeta < 0.9 ? '#f97316' : '#ef4444'
@@ -101,6 +112,9 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
   // Black hole radius is density-dependent only (vertical line)
   const rBH = densityKgM3 != null ? schwarzschildRadiusKm(densityKgM3) : null
   const isInsideBH = rBH != null && radiusKm <= rBH
+
+  // Curves are clipped at rBH (left) and fBreakup (top)
+  const data = buildCurveData(thresholds, rBH, fBreakup)
 
   return (
     <div className="w-full h-80">

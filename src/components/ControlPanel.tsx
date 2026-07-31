@@ -18,8 +18,6 @@ import { LiveCalculationsPanel } from './ui/LiveCalculationsPanel'
 import { formatSI } from '../utils/format'
 
 const RADIUS_MIN_KM = 1
-const RADIUS_MAX_KM = 1_000_000
-const RPS_MAX = 2
 
 interface ControlPanelProps {
   radiusKm: number
@@ -27,6 +25,10 @@ interface ControlPanelProps {
   thresholds: number[]
   educationalMode: boolean
   densityKgM3: number
+  /** Maximum allowed radius (km) — set by the BH limit */
+  maxRadiusKm: number
+  /** Maximum allowed rotation (rps) — set by the breakup limit */
+  maxRps: number
   onRadiusChange: (r: number) => void
   onRpsChange: (f: number) => void
   onThresholdsChange: (t: number[]) => void
@@ -41,6 +43,8 @@ export function ControlPanel({
   thresholds,
   educationalMode,
   densityKgM3,
+  maxRadiusKm,
+  maxRps,
   onRadiusChange,
   onRpsChange,
   onThresholdsChange,
@@ -122,7 +126,7 @@ export function ControlPanel({
         <LogSlider
           value={radiusKm}
           min={RADIUS_MIN_KM}
-          max={RADIUS_MAX_KM}
+          max={maxRadiusKm}
           onChange={onRadiusChange}
           label={`R (${radiusUnit})`}
           unit={radiusUnit}
@@ -138,6 +142,9 @@ export function ControlPanel({
             className="flex-1 text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
+        <p className="text-xs text-purple-500 dark:text-purple-400 mt-1">
+          ⚫ Max R = {formatSI(maxRadiusKm / (RADIUS_UNITS[radiusUnit]), 4)} {radiusUnit} (BH limit)
+        </p>
       </Card>
 
       {/* Rotation Speed */}
@@ -145,8 +152,8 @@ export function ControlPanel({
         <LinearSlider
           value={rps}
           min={0}
-          max={RPS_MAX}
-          step={0.0001}
+          max={maxRps}
+          step={maxRps / 1000}
           onChange={onRpsChange}
           label={`f (${rotationUnit})`}
           unit={rotationUnit}
@@ -163,6 +170,9 @@ export function ControlPanel({
             className="flex-1 text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
+        <p className="text-xs text-orange-500 dark:text-orange-400 mt-1">
+          💥 Max f = {formatSI(fromRps(maxRps, rotationUnit), 4)} {rotationUnit} (breakup limit)
+        </p>
       </Card>
 
       {/* Density (for breakup calculation) */}
