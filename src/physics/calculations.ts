@@ -6,6 +6,23 @@
 /** Speed of light in km/s (exact definition) */
 export const C_KM_S = 299_792.458
 
+/** Gravitational constant (m³ kg⁻¹ s⁻²) */
+export const G_SI = 6.674e-11
+
+/**
+ * Critical (breakup) rotation frequency for a self-gravitating uniform sphere.
+ *
+ * Derived from equating centrifugal acceleration at the equator to surface gravity:
+ *   ω² R = G M / R²  →  ω = √(G M / R³) = √(4/3 · π · G · ρ)
+ *   f_breakup = ω / (2π) = (1 / 2π) √(4πGρ / 3)
+ *
+ * @param densityKgM3  Mean bulk density of the body (kg/m³)
+ * @returns Breakup frequency in rps
+ */
+export function breakupRps(densityKgM3: number): number {
+  return (1 / (2 * Math.PI)) * Math.sqrt((4 / 3) * Math.PI * G_SI * densityKgM3)
+}
+
 /** Two-pi constant */
 const TWO_PI = 2 * Math.PI
 
@@ -77,6 +94,10 @@ export interface PhysicsState {
   periodS: number
   lorentz: number
   isSubluminal: boolean
+  /** Breakup frequency for the body if its density is known; undefined otherwise */
+  breakupRpsValue?: number
+  /** True when rps exceeds the gravitational breakup limit */
+  isAboveBreakup?: boolean
 }
 
 export function computePhysics(radiusKm: number, rps: number): PhysicsState {

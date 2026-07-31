@@ -7,6 +7,7 @@ import { configToParams, paramsToConfig } from './utils/format'
 
 const DEFAULT_RADIUS_KM = 6_371       // Earth
 const DEFAULT_RPS = 1 / 86_400        // Earth sidereal rotation
+const DEFAULT_DENSITY_KG_M3 = 5_514  // Earth mean density
 
 function loadInitialState() {
   const params = new URLSearchParams(window.location.search)
@@ -18,6 +19,7 @@ export default function App() {
   const [radiusKm, setRadiusKm] = useState(() => loadInitialState().radiusKm)
   const [rps, setRps] = useState(() => loadInitialState().rps)
   const [thresholds, setThresholds] = useState<number[]>(() => loadInitialState().thresholds)
+  const [densityKgM3, setDensityKgM3] = useState(DEFAULT_DENSITY_KG_M3)
   const [educationalMode, setEducationalMode] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
 
@@ -37,6 +39,7 @@ export default function App() {
     setRadiusKm(DEFAULT_RADIUS_KM)
     setRps(DEFAULT_RPS)
     setThresholds(DEFAULT_THRESHOLDS)
+    setDensityKgM3(DEFAULT_DENSITY_KG_M3)
   }, [])
 
   function handleShare() {
@@ -82,10 +85,12 @@ export default function App() {
             rps={rps}
             thresholds={thresholds}
             educationalMode={educationalMode}
+            densityKgM3={densityKgM3}
             onRadiusChange={setRadiusKm}
             onRpsChange={setRps}
             onThresholdsChange={setThresholds}
             onEducationalModeChange={setEducationalMode}
+            onDensityChange={setDensityKgM3}
             onReset={handleReset}
           />
         </aside>
@@ -97,6 +102,7 @@ export default function App() {
             rps={rps}
             physics={physics}
             thresholds={thresholds}
+            densityKgM3={densityKgM3}
           />
         </section>
       </main>

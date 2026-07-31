@@ -1,9 +1,13 @@
+import { breakupRps } from '../physics/calculations'
+
 /** Preset celestial objects with typical radii (km) and rotation periods (s). */
 export interface CelestialObject {
   name: string
   radiusKm: number
   /** Typical equatorial rotation period in seconds */
   periodS: number
+  /** Mean bulk density (kg/m³) — used for gravitational breakup calculation */
+  densityKgM3: number
   description: string
 }
 
@@ -11,58 +15,76 @@ export const CELESTIAL_OBJECTS: CelestialObject[] = [
   {
     name: 'Neutron Star',
     radiusKm: 12,
-    periodS: 0.0014, // ~716 Hz fastest known pulsar
+    periodS: 0.0014,
+    densityKgM3: 5e17,   // ~5×10¹⁷ kg/m³
     description: 'Neutron stars can spin hundreds of times per second',
   },
   {
     name: 'White Dwarf',
     radiusKm: 7000,
     periodS: 70,
+    densityKgM3: 1e9,    // ~10⁹ kg/m³
     description: 'Compact stellar remnant, ~Earth-sized',
   },
   {
     name: 'Mercury',
     radiusKm: 2_439.7,
-    periodS: 5_067_014, // 58.6 days
+    periodS: 5_067_014,
+    densityKgM3: 5_427,
     description: 'Smallest planet in the Solar System',
   },
   {
     name: 'Moon',
     radiusKm: 1_737.4,
-    periodS: 2_360_591, // 27.3 days
+    periodS: 2_360_591,
+    densityKgM3: 3_344,
     description: 'Earth\'s natural satellite',
   },
   {
     name: 'Mars',
     radiusKm: 3_389.5,
-    periodS: 88_643, // 24.6 hours
+    periodS: 88_643,
+    densityKgM3: 3_933,
     description: 'The Red Planet',
   },
   {
     name: 'Earth',
     radiusKm: 6_371,
-    periodS: 86_400, // 24 hours (sidereal ~23h56m)
+    periodS: 86_400,
+    densityKgM3: 5_514,
     description: 'Our home planet',
   },
   {
     name: 'Neptune',
     radiusKm: 24_622,
-    periodS: 57_600, // 16 hours
+    periodS: 57_600,
+    densityKgM3: 1_638,
     description: 'Outermost planet of the Solar System',
   },
   {
     name: 'Jupiter',
     radiusKm: 69_911,
-    periodS: 35_730, // ~9.9 hours
+    periodS: 35_730,
+    densityKgM3: 1_326,
     description: 'Largest planet in the Solar System',
   },
   {
     name: 'Sun',
     radiusKm: 695_700,
-    periodS: 2_192_832, // ~25.4 days (equatorial)
+    periodS: 2_192_832,
+    densityKgM3: 1_408,
     description: 'Our host star',
   },
 ]
+
+/**
+ * Breakup rotation frequency for each celestial object (rps).
+ * This is the frequency at which centrifugal force at the equator
+ * equals surface gravity — the body would disintegrate beyond this.
+ */
+export function objectBreakupRps(obj: CelestialObject): number {
+  return breakupRps(obj.densityKgM3)
+}
 
 /** Preset scenario buttons */
 export interface Preset {

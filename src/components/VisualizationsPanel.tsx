@@ -3,9 +3,9 @@ import { HeatMap } from './charts/HeatMap'
 import { SpeedGauge } from './visuals/SpeedGauge'
 import { AnimatedSphere } from './visuals/AnimatedSphere'
 import { Card } from './ui/Card'
-import { type PhysicsState } from '../physics/calculations'
+import { type PhysicsState, breakupRps } from '../physics/calculations'
 import { formatSI, formatPercent } from '../utils/format'
-import { CELESTIAL_OBJECTS } from '../config/constants'
+import { CELESTIAL_OBJECTS, objectBreakupRps } from '../config/constants'
 import { rpsForFraction } from '../physics/calculations'
 
 interface VisualizationsPanelProps {
@@ -13,11 +13,15 @@ interface VisualizationsPanelProps {
   rps: number
   physics: PhysicsState
   thresholds: number[]
+  densityKgM3: number
 }
 
-export function VisualizationsPanel({ radiusKm, rps, physics, thresholds }: VisualizationsPanelProps) {
+export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densityKgM3 }: VisualizationsPanelProps) {
   const { betaFraction, velocityKmS } = physics
   const isSupra = betaFraction >= 1
+
+  const fBreakup = breakupRps(densityKgM3)
+  const isAboveBreakup = rps > fBreakup
 
   // Export chart data as CSV
   function exportCsv() {
@@ -52,9 +56,26 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds }: Visu
         </div>
       )}
 
+      {/* Gravitational breakup warning */}
+      {isAboveBreakup && !isSupra && (
+        <div className="rounded-xl border-2 border-orange-400 bg-orange-50 dark:bg-orange-950/40 p-4">
+          <p className="text-sm font-semibold text-orange-600 dark:text-orange-400">
+            💥 Gravitational Disintegration
+          </p>
+          <p className="text-xs text-orange-500 dark:text-orange-300 mt-1">
+            At this rotation rate ({formatSI(rps, 4)} rps), the centrifugal force at the equator exceeds the
+            body's self-gravity. A body with density ρ = {formatSI(densityKgM3, 4)} kg/m³ would fly apart.
+            Breakup limit: {formatSI(fBreakup, 4)} rps (T = {formatSI(1 / fBreakup, 4)} s).
+          </p>
+          <p className="text-xs text-orange-400 dark:text-orange-500 mt-1">
+            f_breakup = (1/2π) × √(4πGρ/3) — depends only on density, not size.
+          </p>
+        </div>
+      )}
+
       {/* Main chart */}
       <Card title="Rotation Speed vs Radius — Light-Speed Contours">
-        <MainChart radiusKm={radiusKm} rps={rps} thresholds={thresholds} />
+        <MainChart radiusKm={radiusKm} rps={rps} thresholds={thresholds} densityKgM3={densityKgM3} />
         <div className="flex justify-end mt-2">
           <button
             onClick={exportCsv}
@@ -89,7 +110,8 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds }: Visu
                 <th className="text-left py-1 pr-3">Object</th>
                 <th className="text-right pr-3">Radius (km)</th>
                 <th className="text-right pr-3">Period</th>
-                <th className="text-right">Surface v / c</th>
+                <th className="text-right pr-3">Surface v / c</th>
+                <th className="text-right">Breakup limit</th>
               </tr>
             </thead>
             <tbody>
@@ -98,13 +120,18 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds }: Visu
                 const beta = (2 * Math.PI * obj.radiusKm * f) / 299_792.458
                 const betaColor =
                   beta >= 1 ? '#ef4444' : beta >= 0.1 ? '#f97316' : '#22c55e'
+                const fBU = objectBreakupRps(obj)
+                const isOver = f > fBU
                 return (
                   <tr key={obj.name} className="border-b border-gray-50 dark:border-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors">
                     <td className="py-1 pr-3 font-medium">{obj.name}</td>
                     <td className="text-right pr-3 font-mono">{formatSI(obj.radiusKm, 5)}</td>
                     <td className="text-right pr-3 font-mono">{formatSI(obj.periodS, 4)} s</td>
-                    <td className="text-right font-mono" style={{ color: betaColor }}>
+                    <td className="text-right pr-3 font-mono" style={{ color: betaColor }}>
                       {formatPercent(beta, 4)}
+                    </td>
+                    <td className="text-right font-mono" style={{ color: isOver ? '#ef4444' : '#22c55e' }}>
+                      {formatSI(fBU, 4)} rps {isOver ? '💥' : '✓'}
                     </td>
                   </tr>
                 )
@@ -112,6 +139,9 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds }: Visu
             </tbody>
           </table>
         </div>
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
+          Breakup limit: f = (1/2π)√(4πGρ/3). ✓ = actual rotation is below breakup. 💥 = above breakup (for illustration only).
+        </p>
       </Card>
     </div>
   )

@@ -11,7 +11,7 @@ import {
   ReferenceLine,
   Label,
 } from 'recharts'
-import { rpsForFraction, tangentialVelocity, fractionOfC, rotationPeriod } from '../../physics/calculations'
+import { rpsForFraction, tangentialVelocity, fractionOfC, rotationPeriod, breakupRps } from '../../physics/calculations'
 import { thresholdColor } from '../../config/constants'
 import { CELESTIAL_OBJECTS } from '../../config/constants'
 import { formatSI, formatPercent, formatPeriod } from '../../utils/format'
@@ -20,6 +20,8 @@ interface MainChartProps {
   radiusKm: number
   rps: number
   thresholds: number[]
+  /** Optional density for the current body (kg/m³) — draws the breakup line when provided */
+  densityKgM3?: number
 }
 
 const RADIUS_MIN = 1
@@ -79,12 +81,19 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   )
 }
 
-export function MainChart({ radiusKm, rps, thresholds }: MainChartProps) {
+/** Stroke color for the breakup line */
+const BREAKUP_COLOR = '#f97316'
+
+export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartProps) {
   const data = buildCurveData(thresholds)
 
   const currentBeta = fractionOfC(radiusKm, rps)
   const statusColor =
     currentBeta < 0.5 ? '#22c55e' : currentBeta < 0.9 ? '#f97316' : '#ef4444'
+
+  // Breakup frequency is density-dependent only (horizontal line)
+  const fBreakup = densityKgM3 != null ? breakupRps(densityKgM3) : null
+  const isAboveBreakup = fBreakup != null && rps > fBreakup
 
   return (
     <div className="w-full h-80">
@@ -112,6 +121,7 @@ export function MainChart({ radiusKm, rps, thresholds }: MainChartProps) {
           <Tooltip content={<CustomTooltip />} />
           <Legend
             formatter={(value: string) => {
+              if (value === 'breakup') return '💥 Disintegration limit'
               const frac = parseFloat(value.replace('t_', ''))
               return `${(frac * 100).toPrecision(4)}% c`
             }}
@@ -129,6 +139,22 @@ export function MainChart({ radiusKm, rps, thresholds }: MainChartProps) {
             />
           ))}
 
+          {/* Gravitational breakup horizontal reference line */}
+          {fBreakup != null && (
+            <ReferenceLine
+              y={fBreakup}
+              stroke={BREAKUP_COLOR}
+              strokeWidth={2}
+              strokeDasharray="6 3"
+              label={{
+                value: `💥 Breakup  ${formatSI(fBreakup, 3)} rps`,
+                position: 'insideTopRight',
+                fontSize: 10,
+                fill: BREAKUP_COLOR,
+              }}
+            />
+          )}
+
           {/* Celestial object reference lines */}
           {CELESTIAL_OBJECTS.map((obj) => (
             <ReferenceLine
@@ -141,18 +167,31 @@ export function MainChart({ radiusKm, rps, thresholds }: MainChartProps) {
             />
           ))}
 
-          {/* Current point */}
+          {/* Current point — outlined in orange when above breakup */}
           <ReferenceDot
             x={radiusKm}
             y={rps}
             r={6}
             fill={statusColor}
-            stroke="#fff"
-            strokeWidth={2}
+            stroke={isAboveBreakup ? BREAKUP_COLOR : '#fff'}
+            strokeWidth={isAboveBreakup ? 3 : 2}
             label={{ value: `(${formatSI(radiusKm, 4)}, ${formatSI(rps, 4)})`, position: 'top', fontSize: 9, fill: statusColor }}
           />
         </LineChart>
       </ResponsiveContainer>
+
+      {/* Inline legend for breakup line */}
+      {fBreakup != null && (
+        <div className="flex items-center gap-1.5 mt-1 text-xs" style={{ color: BREAKUP_COLOR }}>
+          <svg width="24" height="10">
+            <line x1="0" y1="5" x2="24" y2="5" stroke={BREAKUP_COLOR} strokeWidth="2" strokeDasharray="6 3" />
+          </svg>
+          <span>
+            Gravitational breakup limit for ρ = {formatSI(densityKgM3!, 4)} kg/m³
+            &nbsp;→&nbsp; f = {formatSI(fBreakup, 4)} rps
+          </span>
+        </div>
+      )}
     </div>
   )
 }

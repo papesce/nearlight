@@ -11,6 +11,7 @@ import {
   type RotationUnit,
   toRps,
   fromRps,
+  CELESTIAL_OBJECTS,
 } from '../config/constants'
 import { computePhysics } from '../physics/calculations'
 import { LiveCalculationsPanel } from './ui/LiveCalculationsPanel'
@@ -25,10 +26,12 @@ interface ControlPanelProps {
   rps: number
   thresholds: number[]
   educationalMode: boolean
+  densityKgM3: number
   onRadiusChange: (r: number) => void
   onRpsChange: (f: number) => void
   onThresholdsChange: (t: number[]) => void
   onEducationalModeChange: (v: boolean) => void
+  onDensityChange: (d: number) => void
   onReset: () => void
 }
 
@@ -37,16 +40,19 @@ export function ControlPanel({
   rps,
   thresholds,
   educationalMode,
+  densityKgM3,
   onRadiusChange,
   onRpsChange,
   onThresholdsChange,
   onEducationalModeChange,
+  onDensityChange,
   onReset,
 }: ControlPanelProps) {
   const [radiusUnit, setRadiusUnit] = useState<RadiusUnit>('km')
   const [rotationUnit, setRotationUnit] = useState<RotationUnit>('rps')
   const [radiusInput, setRadiusInput] = useState('')
   const [rpsInput, setRpsInput] = useState('')
+  const [densityInput, setDensityInput] = useState('')
 
   const physics = computePhysics(radiusKm, rps)
 
@@ -70,23 +76,34 @@ export function ControlPanel({
     setRpsInput('')
   }
 
+  function commitDensityInput() {
+    const v = parseFloat(densityInput)
+    if (isFinite(v) && v > 0) onDensityChange(v)
+    setDensityInput('')
+  }
+
   return (
     <div className="space-y-4">
       {/* Presets */}
       <Card title="Preset Scenarios">
         <div className="flex flex-wrap gap-1.5">
-          {PRESETS.map((p) => (
-            <button
-              key={p.label}
-              onClick={() => {
-                onRadiusChange(p.radiusKm)
-                onRpsChange(p.rps)
-              }}
-              className="text-xs px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
-            >
-              {p.label}
-            </button>
-          ))}
+          {PRESETS.map((p) => {
+            // Find matching celestial object to auto-fill density
+            const obj = CELESTIAL_OBJECTS.find((o) => o.name === p.label)
+            return (
+              <button
+                key={p.label}
+                onClick={() => {
+                  onRadiusChange(p.radiusKm)
+                  onRpsChange(p.rps)
+                  if (obj) onDensityChange(obj.densityKgM3)
+                }}
+                className="text-xs px-2.5 py-1 rounded-full border border-gray-300 dark:border-gray-600 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
+              >
+                {p.label}
+              </button>
+            )
+          })}
         </div>
       </Card>
 
@@ -146,6 +163,32 @@ export function ControlPanel({
             className="flex-1 text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
+      </Card>
+
+      {/* Density (for breakup calculation) */}
+      <Card title="Body Density (kg/m³)">
+        <LogSlider
+          value={densityKgM3}
+          min={1}
+          max={1e18}
+          onChange={onDensityChange}
+          label="ρ"
+          unit="kg/m³"
+        />
+        <div className="flex gap-2 mt-2">
+          <input
+            type="number"
+            value={densityInput}
+            onChange={(e) => setDensityInput(e.target.value)}
+            onBlur={commitDensityInput}
+            onKeyDown={(e) => e.key === 'Enter' && commitDensityInput()}
+            placeholder={`${formatSI(densityKgM3, 4)} kg/m³`}
+            className="flex-1 text-xs px-2 py-1 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          />
+        </div>
+        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+          Sets the gravitational disintegration limit shown on the chart.
+        </p>
       </Card>
 
       {/* Thresholds */}
