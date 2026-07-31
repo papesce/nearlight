@@ -1,13 +1,16 @@
 import { useState, useEffect, useCallback } from 'react'
-import { ControlPanel } from './components/ControlPanel'
 import { VisualizationsPanel } from './components/VisualizationsPanel'
+import { ObjectPicker } from './components/ObjectPicker'
+import { StatusStrip } from './components/StatusStrip'
+import { InlineControls } from './components/InlineControls'
 import { computePhysics, breakupRps, schwarzschildRadiusKm } from './physics/calculations'
 import { DEFAULT_THRESHOLDS } from './config/constants'
+import { type RotationUnit } from './config/constants'
 import { configToParams, paramsToConfig } from './utils/format'
 
-const DEFAULT_RADIUS_KM = 6_371       // Earth
-const DEFAULT_RPS = 1 / 86_400        // Earth sidereal rotation
-const DEFAULT_DENSITY_KG_M3 = 5_514  // Earth mean density
+const DEFAULT_RADIUS_KM = 6_371
+const DEFAULT_RPS = 1 / 86_400
+const DEFAULT_DENSITY_KG_M3 = 5_514
 const ABSOLUTE_RADIUS_MIN = 1
 const ABSOLUTE_RADIUS_MAX = 1_000_000
 
@@ -23,32 +26,28 @@ export default function App() {
   const [thresholds, setThresholds] = useState<number[]>(() => loadInitialState().thresholds)
   const [densityKgM3, setDensityKgM3] = useState(DEFAULT_DENSITY_KG_M3)
   const [educationalMode, setEducationalMode] = useState(false)
+  const [selectedObject, setSelectedObject] = useState<string | null>('Earth')
+  const [rotationUnit, setRotationUnit] = useState<RotationUnit>('rps')
   const [shareMsg, setShareMsg] = useState('')
 
   // Physical limits derived from density
   const fBreakup = breakupRps(densityKgM3)
   const rBH = schwarzschildRadiusKm(densityKgM3)
-
-  // Max valid radius: body must be larger than its Schwarzschild radius
-  // (cap at absolute chart max)
   const maxRadiusKm = Math.min(ABSOLUTE_RADIUS_MAX, Math.max(ABSOLUTE_RADIUS_MIN, rBH))
-
-  // Max valid rps: body must not exceed gravitational breakup
   const maxRps = fBreakup
+  const isAboveBreakup = rps > fBreakup
+  const isInsideBH = radiusKm <= rBH
 
-  // Keep <html> class in sync for Tailwind dark mode
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode)
   }, [darkMode])
 
-  // Sync config to URL params
   useEffect(() => {
     const params = configToParams(radiusKm, rps, thresholds)
-    const newUrl = `${window.location.pathname}?${params.toString()}`
-    window.history.replaceState(null, '', newUrl)
+    window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
   }, [radiusKm, rps, thresholds])
 
-  // Clamp radius and rps whenever density changes
+  // Clamp when density changes
   useEffect(() => {
     if (radiusKm > maxRadiusKm) setRadiusKm(maxRadiusKm)
     if (rps > maxRps) setRps(maxRps)
@@ -59,86 +58,110 @@ export default function App() {
     setRps(DEFAULT_RPS)
     setThresholds(DEFAULT_THRESHOLDS)
     setDensityKgM3(DEFAULT_DENSITY_KG_M3)
+    setSelectedObject('Earth')
   }, [])
 
   function handleShare() {
     navigator.clipboard.writeText(window.location.href).then(() => {
-      setShareMsg('Link copied!')
+      setShareMsg('Copied!')
       setTimeout(() => setShareMsg(''), 2000)
     })
+  }
+
+  function handleObjectSelect(name: string, r: number, f: number, rho: number) {
+    setSelectedObject(name)
+    setRadiusKm(Math.min(r, maxRadiusKm))
+    setDensityKgM3(rho)
+    // rps clamping handled by the useEffect above after density updates,
+    // but we also clamp eagerly here using the new rho
+    const newBreakup = breakupRps(rho)
+    setRps(Math.min(f, newBreakup))
   }
 
   const physics = computePhysics(radiusKm, rps)
 
   return (
-    <div className={`min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors`}>
-      {/* Top bar */}
-      <header className="sticky top-0 z-20 bg-white/80 dark:bg-gray-900/80 backdrop-blur border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 transition-colors">
+      {/* ── Header ── */}
+      <header className="sticky top-0 z-20 bg-white/90 dark:bg-gray-900/90 backdrop-blur border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between">
         <div>
-          <h1 className="text-base font-bold tracking-tight">Relativistic Rotation Visualizer</h1>
-          <p className="text-xs text-gray-400">How fast can a sphere spin before its surface hits the speed of light?</p>
+          <h1 className="text-sm font-bold tracking-tight">Relativistic Rotation Visualizer</h1>
+          <p className="text-xs text-gray-400 hidden sm:block">How fast can a sphere spin before its surface hits the speed of light?</p>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={handleShare}
-            className="text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            onClick={() => setEducationalMode((v) => !v)}
+            className={`text-xs px-2.5 py-1.5 rounded border transition-colors ${
+              educationalMode
+                ? 'bg-blue-500 text-white border-blue-500'
+                : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+            }`}
           >
+            {educationalMode ? 'Advanced ✓' : 'Advanced'}
+          </button>
+          <button onClick={handleShare} className="text-xs px-2.5 py-1.5 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
             {shareMsg || 'Share'}
+          </button>
+          <button onClick={handleReset} className="text-xs px-2.5 py-1.5 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+            Reset
           </button>
           <button
             onClick={() => setDarkMode((d) => !d)}
-            className="text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            aria-label="Toggle dark mode"
+            className="text-xs px-2.5 py-1.5 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
           >
-            {darkMode ? '☀ Light' : '☾ Dark'}
+            {darkMode ? '☀' : '☾'}
           </button>
         </div>
       </header>
 
-      {/* Body */}
-      <main className="flex flex-col lg:flex-row gap-4 p-4 max-w-[1600px] mx-auto">
-        {/* Left: Controls */}
-        <aside className="w-full lg:w-80 xl:w-96 shrink-0">
-          <ControlPanel
+      {/* ── Main single-column layout ── */}
+      <main className="max-w-5xl mx-auto px-4 py-4 space-y-4">
+
+        {/* 1. Object picker */}
+        <section>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Select an object</p>
+          <ObjectPicker selectedName={selectedObject} onSelect={handleObjectSelect} />
+        </section>
+
+        {/* 2. Status strip */}
+        <StatusStrip
+          physics={physics}
+          fBreakup={fBreakup}
+          rBH={rBH}
+          isAboveBreakup={isAboveBreakup}
+          isInsideBH={isInsideBH}
+        />
+
+        {/* 3. Inline sliders */}
+        <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+          <InlineControls
             radiusKm={radiusKm}
             rps={rps}
-            thresholds={thresholds}
-            educationalMode={educationalMode}
-            densityKgM3={densityKgM3}
             maxRadiusKm={maxRadiusKm}
             maxRps={maxRps}
-            onRadiusChange={(r) => setRadiusKm(Math.min(r, maxRadiusKm))}
-            onRpsChange={(f) => setRps(Math.min(f, maxRps))}
-            onThresholdsChange={setThresholds}
-            onEducationalModeChange={setEducationalMode}
-            onDensityChange={setDensityKgM3}
-            onReset={handleReset}
-          />
-        </aside>
-
-        {/* Right: Visualizations */}
-        <section className="flex-1 min-w-0">
-          <VisualizationsPanel
-            radiusKm={radiusKm}
-            rps={rps}
-            physics={physics}
-            thresholds={thresholds}
-            densityKgM3={densityKgM3}
+            rotationUnit={rotationUnit}
+            onRadiusChange={(r) => { setRadiusKm(Math.min(r, maxRadiusKm)); setSelectedObject(null) }}
+            onRpsChange={(f) => { setRps(Math.min(f, maxRps)); setSelectedObject(null) }}
+            onRotationUnitChange={setRotationUnit}
           />
         </section>
+
+        {/* 4. Chart + extras */}
+        <VisualizationsPanel
+          radiusKm={radiusKm}
+          rps={rps}
+          physics={physics}
+          thresholds={thresholds}
+          densityKgM3={densityKgM3}
+          educationalMode={educationalMode}
+          onThresholdsChange={setThresholds}
+        />
+
       </main>
 
-      <footer className="text-center text-xs text-gray-400 dark:text-gray-600 py-6 border-t border-gray-100 dark:border-gray-800 mt-4">
-        All calculations use double-precision IEEE 754. Values beyond c are shown as physically impossible, not mathematical errors.
-        &nbsp;&nbsp;|&nbsp;&nbsp;
-        <a
-          href="https://en.wikipedia.org/wiki/Lorentz_factor"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline hover:text-gray-600"
-        >
-          Lorentz factor reference
-        </a>
+      <footer className="text-center text-xs text-gray-400 dark:text-gray-600 py-6 border-t border-gray-100 dark:border-gray-800 mt-2">
+        All calculations use double-precision IEEE 754 · c = 299&thinsp;792.458 km/s ·
+        {' '}<a href="https://en.wikipedia.org/wiki/Schwarzschild_radius" target="_blank" rel="noopener noreferrer" className="underline">Schwarzschild radius</a>
       </footer>
     </div>
   )
