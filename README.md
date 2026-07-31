@@ -1,30 +1,31 @@
-# Relativistic Rotation Visualizer
+# Nearlight
 
 An interactive web application for exploring the relationship between the radius of a rotating sphere, its rotation speed, and the tangential velocity at its surface compared to the speed of light.
 
 Built with React, TypeScript, Vite, TailwindCSS, and Recharts.
 
+![Nearlight](nearlight.png)
+
 ---
 
 ## What It Does
 
-As an object's radius grows, the maximum rotation speed it can achieve before its equator approaches light speed drops rapidly. This tool makes that relationship tangible through live calculations, multiple visualizations, and preset scenarios ranging from neutron stars to the Sun.
+As an object's radius grows, the maximum rotation speed it can achieve before its equator approaches light speed drops rapidly. This tool makes that relationship tangible through live calculations, multiple visualizations, and preset celestial objects ranging from neutron stars to the Sun.
 
 ### Key features
 
 | Feature | Description |
 |---|---|
-| **Rotation vs Radius chart** | Log–log contour plot showing the rotation frequency required to reach each selected fraction of *c* |
-| **Speed gauge** | Semicircular canvas gauge colored green → red as surface velocity approaches *c* |
-| **Animated sphere** | 3-D shaded sphere whose spin matches the selected rotation rate; warns when config is superluminal |
+| **Rotation vs Radius chart** | Log–log contour chart showing the rotation frequency required to reach each selected fraction of *c* |
+| **Physical limits** | Gravitational breakup line and black-hole (Schwarzschild) radius line, derived from the body's density |
+| **Independent log toggles** | Log the radius (X) and rotation (Y) axes independently |
+| **Object picker** | One-click presets — neutron star, white dwarf, planets, and Sun — each with its typical radius, rotation, and density |
 | **Phase heat map** | Scatter map across radius × rotation space, colored by % of *c* |
-| **Reference objects** | Neutron star, white dwarf, planets, and Sun overlaid on charts with typical rotation data |
+| **Speed gauge & sphere** | Semicircular canvas gauge colored green → red and a 3-D shaded sphere whose spin matches the selected rotation rate |
 | **Live calculations** | Radius, circumference, ω, surface velocity, β, period, and Lorentz factor γ updated in real time |
-| **Advanced mode** | Toggle to reveal ω, circumference, period, and the Lorentz factor |
+| **Details panel** | Toggle to reveal live calculations, threshold picker, and the reference-object table |
 | **Dark / Light mode** | System preference honored on load; toggleable in the header |
-| **URL sharing** | Every configuration (radius, rotation, thresholds) is encoded in the URL for easy sharing |
-| **CSV export** | Download the threshold curve data as a CSV file |
-| **Preset scenarios** | One-click loads for Earth, Moon, Jupiter, Sun, Neutron Star, White Dwarf, and Custom |
+| **URL sharing** | Every configuration (radius, rotation, thresholds, density, selected object) is encoded in the URL for easy sharing |
 
 ---
 
@@ -40,8 +41,10 @@ All distances are in **km**, time in **seconds**, velocity in **km/s**.
 | f | `f = (βc) / (2πR)` | Rotation frequency for a given β |
 | T | `T = 1 / f` | Rotation period (s) |
 | γ | `γ = 1 / √(1 − β²)` | Lorentz factor (shown only when β < 1) |
+| f<sub>breakup</sub> | `f = (1/2π) √(4πGρ / 3)` | Rotation at which centrifugal force at the equator equals surface gravity — the body disintegrates beyond this |
+| R<sub>BH</sub> | `R = c / √(8πGρ / 3)` | Minimum radius of a uniform-density sphere (ρ) before it collapses to a black hole |
 
-Speed of light: **c = 299 792.458 km/s** (exact SI definition)
+Speed of light: **c = 299 792.458 km/s** (exact SI definition) · G = 6.674 × 10⁻¹¹ m³ kg⁻¹ s⁻²
 
 Values beyond 100 % of *c* are shown as physically impossible rather than being clamped or hidden. All arithmetic uses double-precision IEEE 754.
 
@@ -82,28 +85,29 @@ npm run typecheck
 
 ```
 src/
+├── App.tsx                       # Layout: header toggles, URL state, reset/share
 ├── physics/
-│   └── calculations.ts        # ω, v, β, γ, period — pure functions, fully documented
+│   └── calculations.ts           # ω, v, β, γ, period, breakup, Schwarzschild radius
 ├── config/
-│   └── constants.ts           # celestial objects, presets, threshold colors, unit conversions
+│   └── constants.ts              # celestial objects, threshold colors, unit conversions
 ├── utils/
-│   └── format.ts              # SI formatting, period display, URL parameter helpers
+│   └── format.ts                 # SI formatting, full-number formatting, URL params
 └── components/
-    ├── ControlPanel.tsx        # Left panel: sliders, numeric inputs, presets, mode toggle
-    ├── VisualizationsPanel.tsx # Right panel: all four visualizations + reference table
+    ├── InlineControls.tsx        # Radius / rotation / density sliders with per-axis log toggles
+    ├── ObjectPicker.tsx          # One-click celestial object presets
+    ├── StatusStrip.tsx           # Current point vs breakup / black-hole status
+    ├── VisualizationsPanel.tsx   # Chart, gauge, sphere, heat map, details
     ├── charts/
-    │   ├── MainChart.tsx       # Recharts log–log contour chart
-    │   └── HeatMap.tsx         # Recharts scatter heat map
+    │   ├── MainChart.tsx         # Recharts contour chart with limit lines
+    │   └── HeatMap.tsx           # Recharts scatter heat map
     ├── visuals/
-    │   ├── SpeedGauge.tsx      # Canvas semicircular gauge
-    │   └── AnimatedSphere.tsx  # Canvas animated 3-D sphere
+    │   ├── SpeedGauge.tsx        # Canvas semicircular gauge
+    │   └── AnimatedSphere.tsx    # Canvas animated 3-D sphere
     └── ui/
         ├── Card.tsx
-        ├── LogSlider.tsx
-        ├── LinearSlider.tsx
-        ├── ThresholdSelector.tsx
-        ├── UnitSelector.tsx
-        └── LiveCalculationsPanel.tsx
+        ├── DensityButtonSlider.tsx
+        ├── LiveCalculationsPanel.tsx
+        └── ThresholdSelector.tsx
 ```
 
 ---
