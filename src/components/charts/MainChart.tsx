@@ -116,10 +116,17 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
   // Curves are clipped at rBH (left) and fBreakup (top)
   const data = buildCurveData(thresholds, rBH, fBreakup)
 
+  // Y-axis domain: always include fBreakup so the breakup line is visible
+  // even when it's far above the data curves (e.g. neutron star).
+  // We pad by one order of magnitude above fBreakup to give room for the label.
+  const yDomainMax = fBreakup != null
+    ? Math.max(fBreakup * 2, 10)   // at least 2× breakup so the line has breathing room
+    : 'auto'
+
   return (
-    <div className="w-full h-80">
+    <div className="w-full h-[480px]">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 16, bottom: 32, left: 48 }}>
+        <LineChart data={data} margin={{ top: 24, right: 16, bottom: 32, left: 56 }}>
           <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
           <XAxis
             dataKey="radius"
@@ -133,11 +140,12 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
           </XAxis>
           <YAxis
             scale="log"
-            domain={['auto', 'auto']}
+            domain={[0.000001, yDomainMax]}
             type="number"
             tickFormatter={(v: number) => formatSI(v, 3)}
+            allowDataOverflow
           >
-            <Label value="Rotation (rps)" angle={-90} position="insideLeft" dx={-12} className="fill-gray-500 text-xs" />
+            <Label value="Rotation (rps)" angle={-90} position="insideLeft" dx={-16} className="fill-gray-500 text-xs" />
           </YAxis>
           <Tooltip content={<CustomTooltip />} />
           <Legend
@@ -176,7 +184,7 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
             />
           )}
 
-          {/* Black hole formation vertical reference line */}
+          {/* Black hole vertical line — only when within chart range */}
           {rBH != null && rBH >= RADIUS_MIN && rBH <= RADIUS_MAX && (
             <ReferenceLine
               x={rBH}
@@ -185,6 +193,21 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
               strokeDasharray="3 3"
               label={{
                 value: `⚫ BH  ${formatSI(rBH, 3)} km`,
+                position: 'insideTopLeft',
+                fontSize: 10,
+                fill: BH_COLOR,
+              }}
+            />
+          )}
+
+          {/* When rBH < RADIUS_MIN the whole chart is in BH territory — shade left edge */}
+          {rBH != null && rBH < RADIUS_MIN && (
+            <ReferenceLine
+              x={RADIUS_MIN}
+              stroke={BH_COLOR}
+              strokeWidth={3}
+              label={{
+                value: `⚫ BH region (R_s=${formatSI(rBH, 3)} km) — entire range is post-collapse`,
                 position: 'insideTopLeft',
                 fontSize: 10,
                 fill: BH_COLOR,
