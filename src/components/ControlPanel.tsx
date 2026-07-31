@@ -4,6 +4,7 @@ import { LogSlider } from './ui/LogSlider'
 import { LinearSlider } from './ui/LinearSlider'
 import { ThresholdSelector } from './ui/ThresholdSelector'
 import { UnitSelector } from './ui/UnitSelector'
+import { DensityButtonSlider } from './ui/DensityButtonSlider'
 import {
   PRESETS,
   RADIUS_UNITS,
@@ -62,7 +63,7 @@ export function ControlPanel({
 
   // Display values in user-selected units
   const displayRadius = radiusKm / RADIUS_UNITS[radiusUnit]
-  const displayRps = fromRps(rps, rotationUnit)
+  const displayRps = fromRps(rps, rotationUnit, radiusKm)
 
   function commitRadiusInput() {
     const v = parseFloat(radiusInput)
@@ -75,7 +76,7 @@ export function ControlPanel({
   function commitRpsInput() {
     const v = parseFloat(rpsInput)
     if (isFinite(v) && v >= 0) {
-      onRpsChange(toRps(v, rotationUnit))
+      onRpsChange(toRps(v, rotationUnit, radiusKm))
     }
     setRpsInput('')
   }
@@ -157,7 +158,7 @@ export function ControlPanel({
           onChange={onRpsChange}
           label={`f (${rotationUnit})`}
           unit={rotationUnit}
-          formatValue={(v) => formatSI(fromRps(v, rotationUnit), 4)}
+          formatValue={(v) => formatSI(fromRps(v, rotationUnit, radiusKm), 4)}
         />
         <div className="flex gap-2 mt-2">
           <input
@@ -171,20 +172,13 @@ export function ControlPanel({
           />
         </div>
         <p className="text-xs text-orange-500 dark:text-orange-400 mt-1">
-          💥 Max f = {formatSI(fromRps(maxRps, rotationUnit), 4)} {rotationUnit} (breakup limit)
+          💥 Max f = {formatSI(fromRps(maxRps, rotationUnit, radiusKm), 4)} {rotationUnit} (breakup limit)
         </p>
       </Card>
 
       {/* Density (for breakup calculation) */}
       <Card title="Body Density (kg/m³)">
-        <LogSlider
-          value={densityKgM3}
-          min={1}
-          max={1e18}
-          onChange={onDensityChange}
-          label="ρ"
-          unit="kg/m³"
-        />
+        <DensityButtonSlider value={densityKgM3} onChange={onDensityChange} />
         <div className="flex gap-2 mt-2">
           <input
             type="number"

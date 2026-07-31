@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DEFAULT_THRESHOLDS, thresholdColor } from '../../config/constants'
+import { isValidThreshold } from '../../utils/format'
 
 interface ThresholdSelectorProps {
   selected: number[]
@@ -22,13 +23,14 @@ export function ThresholdSelector({ selected, onChange }: ThresholdSelectorProps
 
   function addCustom() {
     const val = parseFloat(customInput)
-    if (!isFinite(val) || isNaN(val) || val <= 0) return
+    setCustomInput('')
+    if (!isFinite(val) || isNaN(val)) return
     const fraction = val > 1 ? val / 100 : val
+    if (!isValidThreshold(fraction)) return
     if (!customList.includes(fraction) && !DEFAULT_THRESHOLDS.includes(fraction)) {
       setCustomList([...customList, fraction])
       onChange([...selected, fraction].sort((a, b) => a - b))
     }
-    setCustomInput('')
   }
 
   return (

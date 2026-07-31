@@ -1,3 +1,5 @@
+import { THRESHOLD_MIN, THRESHOLD_MAX, DEFAULT_DENSITY_KG_M3, CELESTIAL_OBJECTS } from '../config/constants'
+
 /** Format a number with SI-style significant figures for display. */
 export function formatSI(value: number, decimals = 4): string {
   if (!isFinite(value)) return '∞'
@@ -6,6 +8,18 @@ export function formatSI(value: number, decimals = 4): string {
     return value.toExponential(decimals)
   }
   return value.toPrecision(decimals)
+}
+
+/** Full integer with thousands separators in the readable range; e-notation outside. */
+export function formatNumberFull(value: number): string {
+  if (!isFinite(value)) return '∞'
+  if (value === 0) return '0'
+  const abs = Math.abs(value)
+  if (abs >= 1e9 || abs < 1e-4) return formatSI(value, 4)
+  if (Number.isInteger(value)) return Math.round(value).toLocaleString('en-US')
+  const decimals = Math.max(0, Math.min(15, 4 - Math.floor(Math.log10(abs)) - 1))
+  if (decimals <= 0) return Math.round(value).toLocaleString('en-US')
+  return value.toFixed(decimals).replace(/\.?0+$/, '')
 }
 
 /** Format a percentage (0–∞) as e.g. "23.45%" */
@@ -46,12 +60,21 @@ export function logToSlider(value: number, minVal: number, maxVal: number): numb
 }
 
 /** Build URL-safe search params from config. */
-export function configToParams(radiusKm: number, rps: number, thresholds: number[]): URLSearchParams {
+export function configToParams(radiusKm: number, rps: number, thresholds: number[], densityKgM3: number, objectName?: string | null): URLSearchParams {
   const p = new URLSearchParams()
   p.set('r', radiusKm.toString())
   p.set('f', rps.toString())
-  p.set('t', thresholds.join(','))
+  p.set('t', thresholds.filter(isValidThreshold).join(','))
+  p.set('d', densityKgM3.toString())
+  if (objectName && CELESTIAL_OBJECTS.some((obj) => obj.name === objectName)) {
+    p.set('o', objectName)
+  }
   return p
+}
+
+/** True when a light-speed threshold is within the physically meaningful range. */
+export function isValidThreshold(t: number): boolean {
+  return isFinite(t) && t >= THRESHOLD_MIN && t <= THRESHOLD_MAX
 }
 
 /** Parse config from URL search params, returning defaults if missing. */
@@ -60,13 +83,17 @@ export function paramsToConfig(
   defaultRadius: number,
   defaultRps: number,
   defaultThresholds: number[],
-): { radiusKm: number; rps: number; thresholds: number[] } {
+): { radiusKm: number; rps: number; thresholds: number[]; densityKgM3: number; objectName: string | null } {
   const r = parseFloat(params.get('r') ?? '')
   const f = parseFloat(params.get('f') ?? '')
   const t = params.get('t')
+  const d = parseFloat(params.get('d') ?? '')
+  const o = params.get('o')
   return {
     radiusKm: isFinite(r) && r > 0 ? r : defaultRadius,
     rps: isFinite(f) && f >= 0 ? f : defaultRps,
-    thresholds: t ? t.split(',').map(Number).filter(isFinite) : defaultThresholds,
+    thresholds: t ? t.split(',').map(Number).filter(isValidThreshold) : defaultThresholds,
+    densityKgM3: isFinite(d) && d > 0 ? d : DEFAULT_DENSITY_KG_M3,
+    objectName: o && CELESTIAL_OBJECTS.some((obj) => obj.name === o) ? o : null,
   }
 }

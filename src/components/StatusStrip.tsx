@@ -57,7 +57,7 @@ export function StatusStrip({ physics, fBreakup, rBH, isAboveBreakup, isInsideBH
       )}
       {!isInsideBH && (
         <span className="text-xs text-purple-500 dark:text-purple-400">
-          ⚫ BH below R = {formatSI(rBH, 3)} km
+          ⚫ BH above R = {formatSI(rBH, 3)} km
         </span>
       )}
       {isInsideBH && (

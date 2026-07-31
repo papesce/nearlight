@@ -17,6 +17,9 @@ interface VisualizationsPanelProps {
   thresholds: number[]
   densityKgM3: number
   educationalMode: boolean
+  selectedName: string | null
+  logRadius: boolean
+  logRotation: boolean
   onThresholdsChange: (t: number[]) => void
 }
 
@@ -27,6 +30,9 @@ export function VisualizationsPanel({
   thresholds,
   densityKgM3,
   educationalMode,
+  selectedName,
+  logRadius,
+  logRotation,
   onThresholdsChange,
 }: VisualizationsPanelProps) {
   const [showExtras, setShowExtras] = useState(false)
@@ -37,8 +43,8 @@ export function VisualizationsPanel({
   return (
     <div className="space-y-4">
       {/* Main chart — always visible */}
-      <Card title="Rotation Speed vs Radius — Light-Speed Contours">
-        <MainChart radiusKm={radiusKm} rps={rps} thresholds={thresholds} densityKgM3={densityKgM3} />
+      <Card title="Rotation Speed vs Radius — Light-Speed Contours (1%–67% c)">
+        <MainChart radiusKm={radiusKm} rps={rps} thresholds={thresholds} densityKgM3={densityKgM3} selectedName={selectedName} logRadius={logRadius} logRotation={logRotation} />
       </Card>
 
       {/* Toggle row */}
@@ -69,7 +75,7 @@ export function VisualizationsPanel({
             </Card>
           </div>
           <Card title="Phase Map — Radius × Rotation → % of c">
-            <HeatMap radiusKm={radiusKm} rps={rps} />
+            <HeatMap radiusKm={radiusKm} rps={rps} logRadius={logRadius} />
           </Card>
         </>
       )}

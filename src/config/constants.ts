@@ -103,19 +103,24 @@ export const PRESETS: Preset[] = [
   { label: 'Custom', radiusKm: 6_371, rps: 0.5 },
 ]
 
-/** Default light-speed threshold percentages */
-export const DEFAULT_THRESHOLDS = [0.1, 0.25, 0.5, 0.75, 0.9, 0.99, 0.999, 1.0]
+/** Default body density (kg/m³) — Earth's mean bulk density */
+export const DEFAULT_DENSITY_KG_M3 = 5_514
+
+/** Default light-speed threshold percentages (1%–67% physically meaningful range) */
+export const DEFAULT_THRESHOLDS = [0.01, 0.05, 0.1, 0.25, 0.5, 0.67]
+
+/** Valid light-speed threshold range (fraction of c) */
+export const THRESHOLD_MIN = 0.01
+export const THRESHOLD_MAX = 0.67
 
 /** Color palette for threshold curves */
 export const THRESHOLD_COLORS: Record<string, string> = {
-  '0.1': '#22c55e',
+  '0.01': '#86efac',
+  '0.05': '#4ade80',
+  '0.1':  '#22c55e',
   '0.25': '#84cc16',
-  '0.5': '#eab308',
-  '0.75': '#f97316',
-  '0.9': '#ef4444',
-  '0.99': '#dc2626',
-  '0.999': '#9f1239',
-  '1.0': '#7f1d1d',
+  '0.5':  '#eab308',
+  '0.67': '#f97316',
 }
 
 export function thresholdColor(fraction: number): string {
@@ -134,23 +139,48 @@ export const RADIUS_UNITS = {
 export type RadiusUnit = keyof typeof RADIUS_UNITS
 
 /** Rotation unit options */
-export const ROTATION_UNITS = ['rps', 'rpm', 'period (s)'] as const
+export const ROTATION_UNITS = ['rps', 'rpm', 'period (s)', 'km/s', 'km/h'] as const
 export type RotationUnit = (typeof ROTATION_UNITS)[number]
 
-/** Convert display rotation value to rps */
-export function toRps(value: number, unit: RotationUnit): number {
+/** Speed of light in km/s — duplicated here to avoid a circular import */
+const C_KM_S = 299_792.458
+
+/**
+ * Convert display rotation value to rps.
+ * For surface-velocity units (km/s, km/h) radiusKm is required.
+ */
+export function toRps(value: number, unit: RotationUnit, radiusKm = 1): number {
   switch (unit) {
     case 'rps': return value
     case 'rpm': return value / 60
     case 'period (s)': return value > 0 ? 1 / value : 0
+    case 'km/s': return radiusKm > 0 ? value / (2 * Math.PI * radiusKm) : 0
+    case 'km/h': return radiusKm > 0 ? (value / 3600) / (2 * Math.PI * radiusKm) : 0
   }
 }
 
-/** Convert rps to display value */
-export function fromRps(rps: number, unit: RotationUnit): number {
+/**
+ * Convert rps to display value.
+ * For surface-velocity units (km/s, km/h) radiusKm is required.
+ */
+export function fromRps(rps: number, unit: RotationUnit, radiusKm = 1): number {
   switch (unit) {
     case 'rps': return rps
     case 'rpm': return rps * 60
     case 'period (s)': return rps > 0 ? 1 / rps : Infinity
+    case 'km/s': return 2 * Math.PI * radiusKm * rps
+    case 'km/h': return 2 * Math.PI * radiusKm * rps * 3600
   }
+}
+
+/** True when the unit expresses surface velocity rather than rotation frequency */
+export function isVelocityUnit(unit: RotationUnit): boolean {
+  return unit === 'km/s' || unit === 'km/h'
+}
+
+/** C in display units — useful for showing the speed-of-light limit */
+export function cInUnit(unit: RotationUnit): number {
+  if (unit === 'km/s') return C_KM_S
+  if (unit === 'km/h') return C_KM_S * 3600
+  return Infinity
 }

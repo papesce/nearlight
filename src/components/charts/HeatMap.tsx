@@ -6,6 +6,7 @@ import { formatSI, formatPercent } from '../../utils/format'
 interface HeatMapProps {
   radiusKm: number
   rps: number
+  logRadius?: boolean
 }
 
 const R_STEPS = 40
@@ -29,14 +30,14 @@ interface HeatPoint {
   color: string
 }
 
-function buildHeatData(): HeatPoint[] {
+function buildHeatData(logR: boolean): HeatPoint[] {
   const data: HeatPoint[] = []
   for (let ri = 0; ri < R_STEPS; ri++) {
     for (let fi = 0; fi < F_STEPS; fi++) {
       const t = ri / (R_STEPS - 1)
-      const logMin = Math.log10(R_MIN)
-      const logMax = Math.log10(R_MAX)
-      const r = Math.pow(10, logMin + t * (logMax - logMin))
+      const r = logR
+        ? Math.pow(10, Math.log10(R_MIN) + t * (Math.log10(R_MAX) - Math.log10(R_MIN)))
+        : R_MIN + t * (R_MAX - R_MIN)
       const f = (fi / (F_STEPS - 1)) * F_MAX
       const beta = fractionOfC(r, f)
       data.push({ x: r, y: f, beta, color: betaToColor(beta) })
@@ -62,8 +63,8 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
   )
 }
 
-export function HeatMap({ radiusKm, rps }: HeatMapProps) {
-  const data = useMemo(buildHeatData, [])
+export function HeatMap({ radiusKm, rps, logRadius = true }: HeatMapProps) {
+  const data = useMemo(() => buildHeatData(logRadius), [logRadius])
 
   return (
     <div className="w-full h-72">
@@ -72,7 +73,7 @@ export function HeatMap({ radiusKm, rps }: HeatMapProps) {
           <XAxis
             dataKey="x"
             type="number"
-            scale="log"
+            scale={logRadius ? 'log' : 'linear'}
             domain={[R_MIN, R_MAX]}
             tickFormatter={(v: number) => formatSI(v, 2)}
             name="Radius (km)"
