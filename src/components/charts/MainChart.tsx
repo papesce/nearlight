@@ -11,7 +11,7 @@ import {
   ReferenceLine,
   Label,
 } from 'recharts'
-import { rpsForFraction, tangentialVelocity, fractionOfC, rotationPeriod, breakupRps } from '../../physics/calculations'
+import { rpsForFraction, tangentialVelocity, fractionOfC, rotationPeriod, breakupRps, schwarzschildRadiusKm } from '../../physics/calculations'
 import { thresholdColor } from '../../config/constants'
 import { CELESTIAL_OBJECTS } from '../../config/constants'
 import { formatSI, formatPercent, formatPeriod } from '../../utils/format'
@@ -84,6 +84,9 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 /** Stroke color for the breakup line */
 const BREAKUP_COLOR = '#f97316'
 
+/** Stroke color for the black hole radius line */
+const BH_COLOR = '#a855f7'
+
 export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartProps) {
   const data = buildCurveData(thresholds)
 
@@ -94,6 +97,10 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
   // Breakup frequency is density-dependent only (horizontal line)
   const fBreakup = densityKgM3 != null ? breakupRps(densityKgM3) : null
   const isAboveBreakup = fBreakup != null && rps > fBreakup
+
+  // Black hole radius is density-dependent only (vertical line)
+  const rBH = densityKgM3 != null ? schwarzschildRadiusKm(densityKgM3) : null
+  const isInsideBH = rBH != null && radiusKm <= rBH
 
   return (
     <div className="w-full h-80">
@@ -155,6 +162,22 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
             />
           )}
 
+          {/* Black hole formation vertical reference line */}
+          {rBH != null && rBH >= RADIUS_MIN && rBH <= RADIUS_MAX && (
+            <ReferenceLine
+              x={rBH}
+              stroke={BH_COLOR}
+              strokeWidth={2}
+              strokeDasharray="3 3"
+              label={{
+                value: `⚫ BH  ${formatSI(rBH, 3)} km`,
+                position: 'insideTopLeft',
+                fontSize: 10,
+                fill: BH_COLOR,
+              }}
+            />
+          )}
+
           {/* Celestial object reference lines */}
           {CELESTIAL_OBJECTS.map((obj) => (
             <ReferenceLine
@@ -167,31 +190,43 @@ export function MainChart({ radiusKm, rps, thresholds, densityKgM3 }: MainChartP
             />
           ))}
 
-          {/* Current point — outlined in orange when above breakup */}
+          {/* Current point — orange ring = above breakup, purple ring = inside BH radius */}
           <ReferenceDot
             x={radiusKm}
             y={rps}
             r={6}
             fill={statusColor}
-            stroke={isAboveBreakup ? BREAKUP_COLOR : '#fff'}
-            strokeWidth={isAboveBreakup ? 3 : 2}
+            stroke={isInsideBH ? BH_COLOR : isAboveBreakup ? BREAKUP_COLOR : '#fff'}
+            strokeWidth={isInsideBH || isAboveBreakup ? 3 : 2}
             label={{ value: `(${formatSI(radiusKm, 4)}, ${formatSI(rps, 4)})`, position: 'top', fontSize: 9, fill: statusColor }}
           />
         </LineChart>
       </ResponsiveContainer>
 
-      {/* Inline legend for breakup line */}
-      {fBreakup != null && (
-        <div className="flex items-center gap-1.5 mt-1 text-xs" style={{ color: BREAKUP_COLOR }}>
-          <svg width="24" height="10">
-            <line x1="0" y1="5" x2="24" y2="5" stroke={BREAKUP_COLOR} strokeWidth="2" strokeDasharray="6 3" />
-          </svg>
-          <span>
-            Gravitational breakup limit for ρ = {formatSI(densityKgM3!, 4)} kg/m³
-            &nbsp;→&nbsp; f = {formatSI(fBreakup, 4)} rps
-          </span>
-        </div>
-      )}
+      {/* Inline legends */}
+      <div className="flex flex-col gap-1 mt-1">
+        {fBreakup != null && (
+          <div className="flex items-center gap-1.5 text-xs" style={{ color: BREAKUP_COLOR }}>
+            <svg width="24" height="10">
+              <line x1="0" y1="5" x2="24" y2="5" stroke={BREAKUP_COLOR} strokeWidth="2" strokeDasharray="6 3" />
+            </svg>
+            <span>
+              Breakup limit (ρ = {formatSI(densityKgM3!, 4)} kg/m³) → f = {formatSI(fBreakup, 4)} rps
+            </span>
+          </div>
+        )}
+        {rBH != null && (
+          <div className="flex items-center gap-1.5 text-xs" style={{ color: BH_COLOR }}>
+            <svg width="24" height="10">
+              <line x1="0" y1="5" x2="24" y2="5" stroke={BH_COLOR} strokeWidth="2" strokeDasharray="3 3" />
+            </svg>
+            <span>
+              Black hole radius (ρ = {formatSI(densityKgM3!, 4)} kg/m³) → R = {formatSI(rBH, 4)} km
+              {rBH < RADIUS_MIN && ' (< chart range, body is already a black hole)'}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { HeatMap } from './charts/HeatMap'
 import { SpeedGauge } from './visuals/SpeedGauge'
 import { AnimatedSphere } from './visuals/AnimatedSphere'
 import { Card } from './ui/Card'
-import { type PhysicsState, breakupRps } from '../physics/calculations'
+import { type PhysicsState, breakupRps, schwarzschildRadiusKm, schwarzschildRadiusForMassKm } from '../physics/calculations'
 import { formatSI, formatPercent } from '../utils/format'
 import { CELESTIAL_OBJECTS, objectBreakupRps } from '../config/constants'
 import { rpsForFraction } from '../physics/calculations'
@@ -22,6 +22,9 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densit
 
   const fBreakup = breakupRps(densityKgM3)
   const isAboveBreakup = rps > fBreakup
+
+  const rBH = schwarzschildRadiusKm(densityKgM3)
+  const isInsideBH = radiusKm <= rBH
 
   // Export chart data as CSV
   function exportCsv() {
@@ -56,8 +59,26 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densit
         </div>
       )}
 
+      {/* Black hole warning */}
+      {isInsideBH && (
+        <div className="rounded-xl border-2 border-purple-500 bg-purple-50 dark:bg-purple-950/40 p-4">
+          <p className="text-sm font-semibold text-purple-600 dark:text-purple-400">
+            ⚫ Black Hole Territory
+          </p>
+          <p className="text-xs text-purple-500 dark:text-purple-300 mt-1">
+            A uniform sphere with radius R = {formatSI(radiusKm, 4)} km and density
+            ρ = {formatSI(densityKgM3, 4)} kg/m³ would lie within its own Schwarzschild
+            radius (R_BH = {formatSI(rBH, 4)} km). General relativity predicts this
+            configuration cannot exist as a normal body — it would be a black hole.
+          </p>
+          <p className="text-xs text-purple-400 dark:text-purple-500 mt-1">
+            R_BH = c / √(8πGρ/3) — depends only on density, not rotation.
+          </p>
+        </div>
+      )}
+
       {/* Gravitational breakup warning */}
-      {isAboveBreakup && !isSupra && (
+      {isAboveBreakup && !isSupra && !isInsideBH && (
         <div className="rounded-xl border-2 border-orange-400 bg-orange-50 dark:bg-orange-950/40 p-4">
           <p className="text-sm font-semibold text-orange-600 dark:text-orange-400">
             💥 Gravitational Disintegration
@@ -111,7 +132,8 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densit
                 <th className="text-right pr-3">Radius (km)</th>
                 <th className="text-right pr-3">Period</th>
                 <th className="text-right pr-3">Surface v / c</th>
-                <th className="text-right">Breakup limit</th>
+                <th className="text-right pr-3">Breakup limit</th>
+                <th className="text-right">BH radius (km)</th>
               </tr>
             </thead>
             <tbody>
@@ -122,6 +144,10 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densit
                   beta >= 1 ? '#ef4444' : beta >= 0.1 ? '#f97316' : '#22c55e'
                 const fBU = objectBreakupRps(obj)
                 const isOver = f > fBU
+                // Mass = (4/3)πR³ρ (R in m, ρ in kg/m³)
+                const massKg = (4 / 3) * Math.PI * Math.pow(obj.radiusKm * 1000, 3) * obj.densityKgM3
+                const rSchwarzschild = schwarzschildRadiusForMassKm(massKg)
+                const isBlackHole = obj.radiusKm <= rSchwarzschild
                 return (
                   <tr key={obj.name} className="border-b border-gray-50 dark:border-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800/30 transition-colors">
                     <td className="py-1 pr-3 font-medium">{obj.name}</td>
@@ -130,8 +156,11 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densit
                     <td className="text-right pr-3 font-mono" style={{ color: betaColor }}>
                       {formatPercent(beta, 4)}
                     </td>
-                    <td className="text-right font-mono" style={{ color: isOver ? '#ef4444' : '#22c55e' }}>
+                    <td className="text-right pr-3 font-mono" style={{ color: isOver ? '#ef4444' : '#22c55e' }}>
                       {formatSI(fBU, 4)} rps {isOver ? '💥' : '✓'}
+                    </td>
+                    <td className="text-right font-mono" style={{ color: isBlackHole ? '#a855f7' : '#6b7280' }}>
+                      {formatSI(rSchwarzschild, 4)} {isBlackHole ? '⚫' : ''}
                     </td>
                   </tr>
                 )
@@ -140,7 +169,7 @@ export function VisualizationsPanel({ radiusKm, rps, physics, thresholds, densit
           </table>
         </div>
         <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
-          Breakup limit: f = (1/2π)√(4πGρ/3). ✓ = actual rotation is below breakup. 💥 = above breakup (for illustration only).
+          Breakup: f = (1/2π)√(4πGρ/3). BH radius: R_s = 2GM/c². ✓ = safe. 💥 = above breakup. ⚫ = body is inside its own Schwarzschild radius.
         </p>
       </Card>
     </div>

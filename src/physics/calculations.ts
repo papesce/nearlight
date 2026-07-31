@@ -23,6 +23,32 @@ export function breakupRps(densityKgM3: number): number {
   return (1 / (2 * Math.PI)) * Math.sqrt((4 / 3) * Math.PI * G_SI * densityKgM3)
 }
 
+/**
+ * Minimum radius at which a uniform-density sphere of density ρ becomes a black hole.
+ *
+ * Derived from R = R_Schwarzschild(M) where M = (4/3)πR³ρ:
+ *   R = 2GM/c²  →  R = 2G(4/3)πR³ρ/c²
+ *   Solving:  R_BH = c / √(8πGρ/3)
+ *
+ * @param densityKgM3  Mean bulk density (kg/m³)
+ * @returns Critical radius in km; below this the object is a black hole
+ */
+export function schwarzschildRadiusKm(densityKgM3: number): number {
+  // c in m/s for SI consistency, then convert result to km
+  const C_M_S = C_KM_S * 1000
+  return (C_M_S / Math.sqrt((8 / 3) * Math.PI * G_SI * densityKgM3)) / 1000
+}
+
+/**
+ * Schwarzschild radius for a given mass (kg).
+ *   R_s = 2GM / c²
+ * @returns radius in km
+ */
+export function schwarzschildRadiusForMassKm(massKg: number): number {
+  const C_M_S = C_KM_S * 1000
+  return (2 * G_SI * massKg) / (C_M_S * C_M_S) / 1000
+}
+
 /** Two-pi constant */
 const TWO_PI = 2 * Math.PI
 
